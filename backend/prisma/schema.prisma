@@ -1,0 +1,68 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  teacher
+  student
+}
+
+enum Status {
+  present
+  absent
+  null
+}
+
+model User {
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  name             String
+  email            String       @unique
+  password         String
+  role             Role         @default(student)
+
+  // 1-to-Many: One teacher can have many classes
+  classesAsTeacher Class[]      @relation("ClassTeacher")
+
+  // Many-to-Many: A student can be in many classes, and a class has many students
+  classesAsStudent Class[]      @relation("ClassStudents", fields: [classIds], references: [id])
+  classIds         String[]     @db.ObjectId
+
+  attendances      Attendance[] @relation("UserAttendance")
+}
+
+model Class {
+  id         String       @id @default(auto()) @map("_id") @db.ObjectId
+  className  String
+
+  // Teacher relation (1-to-Many)
+  teacher    User         @relation("ClassTeacher", fields: [teacherId], references: [id])
+  teacherId  String       @db.ObjectId
+
+  // Student relation (Many-to-Many)
+  students   User[]       @relation("ClassStudents", fields: [studentIds], references: [id])
+  studentIds  String[]     @db.ObjectId
+
+  attendances Attendance[] @relation("ClassAttendance")
+}
+
+model Attendance {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  status    Status @default(absent)
+
+  student   User   @relation("UserAttendance", fields: [studentId], references: [id])
+  studentId String @db.ObjectId
+
+  class     Class  @relation("ClassAttendance", fields: [classId], references: [id])
+  classId   String @db.ObjectId
+}
